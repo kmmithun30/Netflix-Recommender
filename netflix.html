@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NETFLAI — ML Recommender</title>
+<style>
+  /* ── RESET & BASE ── */
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: #141414;
+    color: #fff;
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── NAVBAR ── */
+  .nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 200;
+    background: linear-gradient(180deg, rgba(0,0,0,0.95) 0%, transparent 100%);
+    padding: 16px 52px;
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    transition: background 0.3s;
+  }
+  .nav.scrolled { background: rgba(20,20,20,0.98); }
+  .logo {
+    color: #E50914;
+    font-size: 30px;
+    font-weight: 900;
+    letter-spacing: -1px;
+    font-style: italic;
+    cursor: pointer;
+    user-select: none;
+  }
+  .nav-links { display: flex; gap: 20px; }
+  .nav-links a {
+    font-size: 13px;
+    color: #e5e5e5;
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: #b3b3b3; }
+  .nav-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+  .search-wrap { position: relative; }
+  .search-wrap input {
+    background: rgba(0,0,0,0.7);
+    border: 1px solid #fff;
+    color: #fff;
+    padding: 6px 12px 6px 32px;
+    font-size: 13px;
+    width: 200px;
+    border-radius: 2px;
+    outline: none;
+    transition: width 0.3s;
+  }
+  .search-wrap input:focus { width: 260px; }
+  .search-wrap input::placeholder { color: #aaa; }
+  .search-icon {
+    position: absolute;
+    left: 9px; top: 50%;
+    transform: translateY(-50%);
+    font-size: 13px; color: #aaa;
+  }
+  .avatar {
+    width: 34px; height: 34px;
+    background: #E50914;
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    position: relative;
+    height: 560px;
+    display: flex;
+    align-items: flex-end;
+    padding: 0 52px 56px;
+    overflow: hidden;
+  }
+  .hero-bg {
+    position: absolute;
+    inset: 0;
+    transition: background 0.6s;
+  }
+  .hero-fade-left {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to right, rgba(20,20,20,0.97) 35%, rgba(20,20,20,0.3) 70%, transparent 100%);
+  }
+  .hero-fade-bottom {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 180px;
+    background: linear-gradient(to top, #141414 0%, transparent 100%);
+  }
+  .hero-content { position: relative; z-index: 2; max-width: 560px; }
+  .hero-badge {
+    background: #E50914;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2.5px;
+    padding: 4px 12px;
+    border-radius: 2px;
+    display: inline-block;
+    margin-bottom: 14px;
+    text-transform: uppercase;
+  }
+  .hero-title {
+    font-size: 58px;
+    font-weight: 900;
+    line-height: 1;
+    margin-bottom: 16px;
+    text-shadow: 2px 4px 12px rgba(0,0,0,0.8);
+    letter-spacing: -1px;
+  }
+  .hero-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    flex-wrap: wrap;
+  }
+  .hero-match { color: #46d369; font-weight: 700; font-size: 15px; }
+  .hero-meta span { color: #aaa; }
+  .hero-rating {
+    border: 1px solid #aaa;
+    padding: 1px 7px;
+    border-radius: 2px;
+    font-size: 11px;
+    color: #aaa;
+  }
+  .hero-desc {
+    font-size: 15px;
+    color: #e5e5e5;
+    line-height: 1.6;
+    margin-bottom: 28px;
+  }
+  .hero-btns { display: flex; gap: 12px; }
+  .btn-play {
+    background: #fff; color: #000;
+    border: none;
+    padding: 11px 30px;
+    font-size: 16px; font-weight: 700;
+    border-radius: 4px;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 8px;
+    transition: background 0.2s;
+  }
+  .btn-play:hover { background: rgba(255,255,255,0.8); }
+  .btn-info {
+    background: rgba(109,109,110,0.65); color: #fff;
+    border: none;
+    padding: 11px 30px;
+    font-size: 16px; font-weight: 700;
+    border-radius: 4px;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 8px;
+    transition: background 0.2s;
+  }
+  .btn-info:hover { background: rgba(109,109,110,0.45); }
+  .hero-score-badge {
+    position: absolute;
+    right: 52px; bottom: 80px;
+    z-index: 2;
+    text-align: center;
+    border-left: 4px solid #E50914;
+    padding-left: 12px;
+  }
+  .hero-score-num { font-size: 36px; font-weight: 900; color: #46d369; line-height: 1; }
+  .hero-score-label { font-size: 10px; color: #aaa; letter-spacing: 2px; text-transform: uppercase; }
+
+  /* ── MAIN CONTENT ── */
+  .main { padding: 0 52px 60px; }
+
+  /* ── USER SWITCHER ── */
+  .user-switcher {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 36px;
+    flex-wrap: wrap;
+  }
+  .user-label { font-size: 13px; color: #888; margin-right: 4px; }
+  .user-btn {
+    padding: 7px 20px;
+    border-radius: 20px;
+    border: 1.5px solid #555;
+    background: transparent;
+    color: #aaa;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .user-btn .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #555;
+    transition: background 0.2s;
+  }
+  .user-btn.active {
+    background: #E50914;
+    border-color: #E50914;
+    color: #fff;
+    font-weight: 700;
+  }
+  .user-btn.active .dot { background: #fff; }
+
+  /* ── ALGO PANEL ── */
+  .algo-panel {
+    background: #1a1a1a;
+    border: 1px solid #2a2a2a;
+    border-radius: 6px;
+    padding: 24px 28px;
+    margin-bottom: 44px;
+  }
+  .algo-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .algo-header-icon {
+    width: 28px; height: 28px;
+    background: #E50914;
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+  .algo-header h3 { font-size: 14px; font-weight: 700; color: #e5e5e5; letter-spacing: 0.5px; }
+  .algo-header span { font-size: 11px; color: #555; margin-left: auto; }
+  .algo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
+  .algo-card {
+    background: #222;
+    border-radius: 4px;
+    padding: 16px;
+    border-left: 3px solid #E50914;
+    transition: background 0.2s;
+  }
+  .algo-card:hover { background: #272727; }
+  .algo-card h4 { font-size: 12px; font-weight: 700; color: #e5e5e5; margin-bottom: 6px; }
+  .algo-card p { font-size: 11px; color: #777; line-height: 1.5; margin-bottom: 10px; }
+  .score-row { display: flex; align-items: center; gap: 10px; }
+  .score-bar-bg { flex: 1; height: 4px; background: #333; border-radius: 2px; overflow: hidden; }
+  .score-bar { height: 4px; border-radius: 2px; background: linear-gradient(90deg, #E50914, #ff6b6b); transition: width 0.8s cubic-bezier(.4,0,.2,1); }
+  .score-val { font-size: 12px; color: #46d369; font-weight: 700; min-width: 36px; text-align: right; }
+  .algo-footer { font-size: 11px; color: #444; border-top: 1px solid #2a2a2a; padding-top: 12px; }
+
+  /* ── ROWS ── */
+  .row { margin-bottom: 44px; }
+  .row-header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+  .row-title { font-size: 18px; font-weight: 700; color: #e5e5e5; }
+  .row-see-all { font-size: 13px; color: #54b3d6; cursor: pointer; opacity: 0; transition: opacity 0.2s; }
+  .row:hover .row-see-all { opacity: 1; }
+  .cards-wrap { position: relative; }
+  .cards {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+    padding: 8px 0 16px;
+  }
+  .cards::-webkit-scrollbar { display: none; }
+  .scroll-btn {
+    position: absolute;
+    top: 50%; transform: translateY(-60%);
+    width: 44px; height: 80px;
+    background: rgba(20,20,20,0.85);
+    border: none;
+    color: #fff;
+    font-size: 20px;
+    cursor: pointer;
+    z-index: 5;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0;
+    transition: opacity 0.2s;
+    border-radius: 2px;
+  }
+  .cards-wrap:hover .scroll-btn { opacity: 1; }
+  .scroll-btn.left { left: 0; }
+  .scroll-btn.right { right: 0; }
+
+  /* ── CARD ── */
+  .card {
+    flex: 0 0 185px;
+    border-radius: 4px;
+    overflow: visible;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.3s cubic-bezier(.4,0,.2,1);
+    z-index: 1;
+  }
+  .card:hover { transform: scale(1.1); z-index: 20; }
+  .card-thumb {
+    width: 185px;
+    height: 104px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center; justify-content: center;
+    font-size: 30px;
+    font-weight: 900;
+    letter-spacing: -1px;
+    color: rgba(255,255,255,0.9);
+    text-shadow: 1px 2px 6px rgba(0,0,0,0.7);
+    position: relative;
+    overflow: hidden;
+  }
+  .card-thumb::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, transparent 40%, rgba(0,0,0,0.5) 100%);
+  }
+  .card-hover {
+    position: absolute;
+    top: 100%; left: 0;
+    width: 185px;
+    background: #181818;
+    border-radius: 0 0 4px 4px;
+    padding: 10px 12px 12px;
+    display: none;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.8);
+    z-index: 30;
+  }
+  .card:hover .card-hover { display: block; }
+  .card-actions { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; }
+  .cta {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    border: 1.5px solid #aaa;
+    background: transparent;
+    color: #fff;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: border-color 0.2s;
+  }
+  .cta:hover { border-color: #fff; }
+  .cta.play { background: #fff; color: #000; border-color: #fff; }
+  .cta.ml-auto { margin-left: auto; }
+  .card-match { font-size: 12px; font-weight: 700; margin-bottom: 5px; }
+  .card-name { font-size: 12px; font-weight: 700; margin-bottom: 5px; color: #e5e5e5; }
+  .card-tags { display: flex; flex-wrap: wrap; gap: 3px; }
+  .card-tag {
+    font-size: 10px;
+    color: #aaa;
+    display: flex; align-items: center; gap: 3px;
+  }
+  .card-tag::before { content: '•'; font-size: 8px; }
+  .card-tag:first-child::before { display: none; }
+  .tag-sep { color: #555; font-size: 8px; }
+
+  /* ── SEARCH RESULTS BANNER ── */
+  .search-banner {
+    background: #1a1a1a;
+    border-left: 4px solid #E50914;
+    padding: 12px 20px;
+    border-radius: 0 4px 4px 0;
+    margin-bottom: 24px;
+    display: none;
+    font-size: 14px;
+    color: #aaa;
+  }
+  .search-banner strong { color: #fff; }
+  .search-banner.visible { display: block; }
+
+  /* ── NO RESULTS ── */
+  .no-results {
+    text-align: center;
+    padding: 60px 0;
+    color: #555;
+    display: none;
+  }
+  .no-results.visible { display: block; }
+  .no-results h3 { font-size: 22px; margin-bottom: 8px; }
+  .no-results p { font-size: 14px; }
+
+  /* ── FOOTER ── */
+  .footer {
+    padding: 32px 52px;
+    border-top: 1px solid #222;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .footer-logo { color: #E50914; font-size: 18px; font-weight: 900; font-style: italic; }
+  .footer p { font-size: 11px; color: #444; }
+
+  /* ── MODAL ── */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 500;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: #181818;
+    border-radius: 8px;
+    width: 640px;
+    max-width: 94vw;
+    overflow: hidden;
+    animation: modalIn 0.25s ease;
+  }
+  @keyframes modalIn { from { transform: scale(0.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .modal-hero {
+    height: 220px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 60px; font-weight: 900;
+    letter-spacing: -2px;
+    color: rgba(255,255,255,0.9);
+    position: relative;
+  }
+  .modal-close {
+    position: absolute;
+    top: 12px; right: 12px;
+    width: 32px; height: 32px;
+    background: rgba(0,0,0,0.6);
+    border: none; border-radius: 50%;
+    color: #fff; font-size: 18px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal-body { padding: 20px 28px 28px; }
+  .modal-title { font-size: 26px; font-weight: 900; margin-bottom: 8px; }
+  .modal-meta { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .modal-match { color: #46d369; font-weight: 700; font-size: 15px; }
+  .modal-desc { font-size: 14px; color: #aaa; line-height: 1.6; margin-bottom: 20px; }
+  .modal-algo-title { font-size: 12px; color: #888; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px; }
+  .modal-algo-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .modal-algo-label { font-size: 12px; color: #aaa; width: 160px; flex-shrink: 0; }
+  .modal-algo-bar-bg { flex: 1; height: 5px; background: #333; border-radius: 3px; overflow: hidden; }
+  .modal-algo-bar { height: 5px; border-radius: 3px; background: linear-gradient(90deg,#E50914,#ff6b6b); }
+  .modal-algo-val { font-size: 12px; color: #46d369; font-weight: 700; width: 36px; text-align: right; }
+  .modal-btns { display: flex; gap: 10px; margin-top: 20px; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 768px) {
+    .nav { padding: 14px 20px; gap: 16px; }
+    .nav-links { display: none; }
+    .main { padding: 0 20px 40px; }
+    .hero { padding: 0 20px 40px; }
+    .hero-title { font-size: 36px; }
+    .algo-grid { grid-template-columns: 1fr; }
+    .footer { padding: 24px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ NAVBAR ══ -->
+<nav class="nav" id="navbar">
+  <div class="logo" onclick="scrollTo(0,0)">NETFLAI</div>
+  <div class="nav-links">
+    <a href="#">Home</a>
+    <a href="#">TV Shows</a>
+    <a href="#">Movies</a>
+    <a href="#">New &amp; Popular</a>
+    <a href="#">My List</a>
+  </div>
+  <div class="nav-right">
+    <div class="search-wrap">
+      <span class="search-icon">&#128269;</span>
+      <input type="text" id="searchInput" placeholder="Titles, genres, people..." oninput="handleSearch(this.value)" />
+    </div>
+    <div class="avatar" id="avatarBtn">A</div>
+  </div>
+</nav>
+
+<!-- ══ HERO ══ -->
+<div class="hero" id="heroSection">
+  <div class="hero-bg" id="heroBg"></div>
+  <div class="hero-fade-left"></div>
+  <div class="hero-fade-bottom"></div>
+  <div class="hero-content">
+    <div class="hero-badge" id="heroBadge">&#9733; TOP PICK FOR YOU</div>
+    <div class="hero-title" id="heroTitle">DARK MATTER</div>
+    <div class="hero-meta">
+      <span class="hero-match" id="heroMatch">97% Match</span>
+      <span id="heroYear">2024</span>
+      <span id="heroGenres">Sci-Fi &bull; Thriller</span>
+      <span class="hero-rating">TV-MA</span>
+    </div>
+    <div class="hero-desc" id="heroDesc">A physicist is abducted and wakes in an alternate reality — a mind-bending multiverse thriller where every choice fractures the world differently.</div>
+    <div class="hero-btns">
+      <button class="btn-play">&#9654;&nbsp; Play</button>
+      <button class="btn-info" onclick="openModal(currentHeroId)">&#9432;&nbsp; More Info</button>
+    </div>
+  </div>
+  <div class="hero-score-badge">
+    <div class="hero-score-num" id="heroScoreNum">97%</div>
+    <div class="hero-score-label">Match Score</div>
+  </div>
+</div>
+
+<!-- ══ MAIN ══ -->
+<div class="main">
+
+  <!-- User Switcher -->
+  <div class="user-switcher">
+    <span class="user-label">Profile:</span>
+    <button class="user-btn active" onclick="switchUser(1,this)"><span class="dot"></span>Alice &mdash; Sci-Fi Fan</button>
+    <button class="user-btn" onclick="switchUser(2,this)"><span class="dot"></span>Bob &mdash; Drama Fan</button>
+    <button class="user-btn" onclick="switchUser(3,this)"><span class="dot"></span>Carol &mdash; Comedy Fan</button>
+  </div>
+
+  <!-- Algo Panel -->
+  <div class="algo-panel">
+    <div class="algo-header">
+      <div class="algo-header-icon">&#9881;</div>
+      <h3>Live Recommender Engine — How Your Feed is Ranked</h3>
+      <span>Updates per profile</span>
+    </div>
+    <div class="algo-grid">
+      <div class="algo-card">
+        <h4>&#129309; Collaborative Filtering</h4>
+        <p>Finds users with similar watch history and surfaces what they rated highly — "people like you loved this."</p>
+        <div class="score-row">
+          <div class="score-bar-bg"><div class="score-bar" id="cfBar" style="width:85%"></div></div>
+          <span class="score-val" id="cfVal">85%</span>
+        </div>
+      </div>
+      <div class="algo-card">
+        <h4>&#129504; Matrix Factorization (SVD)</h4>
+        <p>Decomposes the user&ndash;item rating matrix into latent factors (hidden taste dimensions) to predict unseen ratings.</p>
+        <div class="score-row">
+          <div class="score-bar-bg"><div class="score-bar" id="svdBar" style="width:91%"></div></div>
+          <span class="score-val" id="svdVal">91%</span>
+        </div>
+      </div>
+      <div class="algo-card">
+        <h4>&#127916; Content-Based Filtering</h4>
+        <p>Matches genre, cast, tone and pacing to titles you already loved — cosine similarity on TF-IDF feature vectors.</p>
+        <div class="score-row">
+          <div class="score-bar-bg"><div class="score-bar" id="cbBar" style="width:78%"></div></div>
+          <span class="score-val" id="cbVal">78%</span>
+        </div>
+      </div>
+    </div>
+    <div class="algo-footer">
+      Final score = weighted blend of all three signals + contextual signals (time of day, device type, session length, recent watch).
+      Cards are ranked highest&rarr;lowest predicted score per profile.
+    </div>
+  </div>
+
+  <!-- Search banner -->
+  <div class="search-banner" id="searchBanner">Showing results for <strong id="searchTerm"></strong></div>
+  <div class="no-results" id="noResults">
+    <h3>No results found</h3>
+    <p>Try a different title or genre keyword</p>
+  </div>
+
+  <!-- Rows injected by JS -->
+  <div id="rowsContainer"></div>
+
+</div>
+
+<!-- ══ FOOTER ══ -->
+<footer class="footer">
+  <div class="footer-logo">NETFLAI</div>
+  <p>Netflix-Style ML Recommender &mdash; Collaborative Filtering + SVD + Content-Based Filtering</p>
+  <p>Open this file in any browser &mdash; no server or installation needed</p>
+</footer>
+
+<!-- ══ MODAL ══ -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModalOnBg(event)">
+  <div class="modal" id="modal">
+    <div class="modal-hero" id="modalHero">
+      <button class="modal-close" onclick="closeModal()">&#10005;</button>
+      <span id="modalThumbText">DM</span>
+    </div>
+    <div class="modal-body">
+      <div class="modal-title" id="modalTitle">Dark Matter</div>
+      <div class="modal-meta">
+        <span class="modal-match" id="modalMatch">97% Match</span>
+        <span id="modalYear" style="color:#aaa">2024</span>
+        <span id="modalGenres" style="color:#aaa">Sci-Fi</span>
+        <span style="border:1px solid #555;padding:1px 6px;border-radius:2px;font-size:11px;color:#aaa">TV-MA</span>
+      </div>
+      <div class="modal-desc" id="modalDesc">Description loads here.</div>
+      <div class="modal-algo-title">Why we recommended this</div>
+      <div class="modal-algo-row">
+        <span class="modal-algo-label">Collaborative Filtering</span>
+        <div class="modal-algo-bar-bg"><div class="modal-algo-bar" id="modalCfBar" style="width:85%"></div></div>
+        <span class="modal-algo-val" id="modalCfVal">85%</span>
+      </div>
+      <div class="modal-algo-row">
+        <span class="modal-algo-label">SVD / Matrix Factorization</span>
+        <div class="modal-algo-bar-bg"><div class="modal-algo-bar" id="modalSvdBar" style="width:91%"></div></div>
+        <span class="modal-algo-val" id="modalSvdVal">91%</span>
+      </div>
+      <div class="modal-algo-row">
+        <span class="modal-algo-label">Content-Based Filtering</span>
+        <div class="modal-algo-bar-bg"><div class="modal-algo-bar" id="modalCbBar" style="width:78%"></div></div>
+        <span class="modal-algo-val" id="modalCbVal">78%</span>
+      </div>
+      <div class="modal-btns">
+        <button class="btn-play" style="font-size:14px;padding:9px 22px">&#9654; Play</button>
+        <button class="btn-info" style="font-size:14px;padding:9px 22px" onclick="closeModal()">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ JAVASCRIPT ENGINE ══ -->
+<script>
+/* ─── DATA ─── */
+const CATALOG = [
+  { id:1,  text:"DM", title:"Dark Matter",         year:2024, bg:"#0d0d2b", tags:["Sci-Fi","Thriller","Multiverse"],      desc:"A physicist is abducted and wakes in a terrifying alternate reality — a multiverse thriller with mind-bending twists.",           scores:{1:97,2:42,3:31}, cf:{1:91,2:38,3:28}, svd:{1:95,2:44,3:33}, cb:{1:92,2:47,3:30} },
+  { id:2,  text:"OP", title:"Oppenheimer",          year:2023, bg:"#1a0d00", tags:["Drama","History","Biopic"],             desc:"The story of J. Robert Oppenheimer and his pivotal role in developing the first nuclear bomb during WWII.",                       scores:{1:71,2:96,3:55}, cf:{1:65,2:93,3:51}, svd:{1:73,2:97,3:58}, cb:{1:70,2:91,3:52} },
+  { id:3,  text:"TB", title:"The Bear",             year:2023, bg:"#1a0808", tags:["Drama","Comedy","Restaurant"],          desc:"A fine dining chef returns to run his family's Chicago sandwich shop — a raw, intense portrait of kitchen culture and grief.",      scores:{1:68,2:94,3:81}, cf:{1:63,2:91,3:78}, svd:{1:70,2:96,3:83}, cb:{1:65,2:89,3:79} },
+  { id:4,  text:"BF", title:"Beef",                 year:2023, bg:"#0d1a0d", tags:["Dark Comedy","Thriller","Drama"],       desc:"Two strangers' road rage incident spirals into an all-consuming feud that upends both their lives in unexpected ways.",              scores:{1:55,2:72,3:93}, cf:{1:50,2:69,3:90}, svd:{1:57,2:74,3:95}, cb:{1:52,2:70,3:91} },
+  { id:5,  text:"SV", title:"Severance",            year:2022, bg:"#08080d", tags:["Sci-Fi","Mystery","Corporate"],         desc:"Employees undergo a procedure to separate their work and personal memories — a chilling dystopian mystery.",                       scores:{1:94,2:61,3:48}, cf:{1:91,2:57,3:44}, svd:{1:96,2:63,3:50}, cb:{1:90,2:59,3:46} },
+  { id:6,  text:"AE", title:"Abbott Elementary",    year:2022, bg:"#1a1a0d", tags:["Comedy","Mockumentary","School"],       desc:"A group of dedicated teachers navigate the underfunded Philadelphia public school system with humor and heart.",                   scores:{1:44,2:58,3:96}, cf:{1:40,2:54,3:93}, svd:{1:46,2:60,3:98}, cb:{1:42,2:56,3:94} },
+  { id:7,  text:"SC", title:"Succession",           year:2023, bg:"#0d0d0d", tags:["Drama","Power","Family"],               desc:"The dysfunctional Roy family fights over control of their global media empire in this sharp, acclaimed drama.",                    scores:{1:73,2:97,3:62}, cf:{1:68,2:94,3:59}, svd:{1:75,2:99,3:64}, cb:{1:71,2:95,3:61} },
+  { id:8,  text:"FM", title:"For All Mankind",      year:2023, bg:"#0d1a2a", tags:["Sci-Fi","Alt-History","Space"],         desc:"An alternate history where the Soviet Union reached the moon first — igniting a fierce, decades-long space race.",                 scores:{1:95,2:64,3:39}, cf:{1:92,2:61,3:36}, svd:{1:97,2:66,3:41}, cb:{1:93,2:62,3:38} },
+  { id:9,  text:"TL", title:"Ted Lasso",            year:2023, bg:"#0d1a0d", tags:["Comedy","Sports","Feel-Good"],          desc:"An American football coach moves to London to manage a struggling soccer team — optimism vs. cynicism, with lots of biscuits.",    scores:{1:51,2:67,3:97}, cf:{1:47,2:63,3:94}, svd:{1:53,2:69,3:99}, cb:{1:49,2:65,3:95} },
+  { id:10, text:"AD", title:"Andor",                year:2022, bg:"#1a0d1a", tags:["Sci-Fi","Espionage","Star Wars"],       desc:"The gritty, grounded origin story of Rebel spy Cassian Andor — the best Star Wars has ever been.",                                scores:{1:92,2:55,3:41}, cf:{1:89,2:52,3:38}, svd:{1:94,2:57,3:43}, cb:{1:91,2:54,3:40} },
+  { id:11, text:"WL", title:"The White Lotus",      year:2022, bg:"#1a0d08", tags:["Drama","Mystery","Satire"],             desc:"Guests at a luxury Hawaiian resort unravel — a biting social satire about wealth, privilege, and dark secrets.",                  scores:{1:66,2:91,3:74}, cf:{1:62,2:88,3:71}, svd:{1:68,2:93,3:76}, cb:{1:64,2:89,3:72} },
+  { id:12, text:"SQ", title:"Schitt's Creek",       year:2020, bg:"#0d1a1a", tags:["Comedy","Family","Heartfelt"],          desc:"A once-wealthy family loses everything and must rebuild their lives in a tiny town they once bought as a joke.",                  scores:{1:38,2:62,3:95}, cf:{1:34,2:59,3:92}, svd:{1:40,2:64,3:97}, cb:{1:36,2:61,3:94} },
+  { id:13, text:"ST", title:"Stranger Things",      year:2022, bg:"#0d0d1a", tags:["Sci-Fi","Horror","80s"],                desc:"A group of kids in 1980s Indiana face supernatural forces from an alternate dimension called the Upside Down.",                    scores:{1:89,2:60,3:55}, cf:{1:86,2:57,3:52}, svd:{1:91,2:62,3:57}, cb:{1:87,2:58,3:54} },
+  { id:14, text:"OL", title:"Only Murders in Bldg",year:2023, bg:"#1a0d0d", tags:["Comedy","Mystery","Crime"],              desc:"Three strangers obsessed with true crime podcasts join forces to investigate a murder in their NYC apartment building.",           scores:{1:61,2:75,3:88}, cf:{1:57,2:72,3:85}, svd:{1:63,2:77,3:90}, cb:{1:59,2:73,3:87} },
+  { id:15, text:"IN", title:"Invincible",           year:2023, bg:"#1a0808", tags:["Sci-Fi","Superhero","Animation"],       desc:"A teenager discovers his father is the world's most powerful superhero — and must forge his own identity in a brutal world.",     scores:{1:91,2:58,3:46}, cf:{1:88,2:55,3:43}, svd:{1:93,2:60,3:48}, cb:{1:90,2:57,3:45} },
+];
+
+const USERS = {
+  1: { name:"Alice", heroCandidates:[0,4,7,9,12,14], cfScore:85, svdScore:91, cbScore:78, avatar:"A" },
+  2: { name:"Bob",   heroCandidates:[1,2,6,10,13],   cfScore:78, svdScore:88, cbScore:82, avatar:"B" },
+  3: { name:"Carol", heroCandidates:[3,5,8,11],       cfScore:72, svdScore:84, cbScore:91, avatar:"C" },
+};
+
+const ROW_DEFS = [
+  { id:"top",      title:"Top Picks for You",            filter: (u)=> [...CATALOG].sort((a,b)=>b.scores[u]-a.scores[u]).slice(0,8) },
+  { id:"scifi",    title:"Sci-Fi &amp; Fantasy",         filter: ()=> CATALOG.filter(i=>i.tags.includes("Sci-Fi")) },
+  { id:"drama",    title:"Award-Winning Dramas",         filter: ()=> CATALOG.filter(i=>i.tags.includes("Drama")) },
+  { id:"comedy",   title:"Comedies &amp; Feel-Good",     filter: ()=> CATALOG.filter(i=>i.tags.some(t=>["Comedy","Mockumentary"].includes(t))) },
+  { id:"mystery",  title:"Thrillers &amp; Mystery",      filter: ()=> CATALOG.filter(i=>i.tags.some(t=>["Thriller","Mystery","Crime"].includes(t))) },
+];
+
+/* ─── STATE ─── */
+let currentUser = 1;
+let currentHeroId = 1;
+let searchQuery = "";
+
+/* ─── SCROLL NAV ─── */
+window.addEventListener("scroll", ()=>{
+  document.getElementById("navbar").classList.toggle("scrolled", scrollY > 60);
+});
+
+/* ─── HERO ─── */
+function updateHero(userId) {
+  const u = USERS[userId];
+  const sorted = [...CATALOG].sort((a,b)=>b.scores[userId]-a.scores[userId]);
+  const hero = sorted[0];
+  currentHeroId = hero.id;
+
+  document.getElementById("heroBg").style.background =
+    `linear-gradient(135deg, ${hero.bg} 0%, #141414 100%)`;
+  document.getElementById("heroTitle").textContent = hero.title.toUpperCase();
+  document.getElementById("heroMatch").textContent = hero.scores[userId] + "% Match";
+  document.getElementById("heroScoreNum").textContent = hero.scores[userId] + "%";
+  document.getElementById("heroYear").textContent = hero.year;
+  document.getElementById("heroGenres").innerHTML = hero.tags.slice(0,2).join(" &bull; ");
+  document.getElementById("heroDesc").textContent = hero.desc;
+  document.getElementById("avatarBtn").textContent = u.avatar;
+
+  // algo panel
+  animateBar("cfBar",  "cfVal",  u.cfScore);
+  animateBar("svdBar", "svdVal", u.svdScore);
+  animateBar("cbBar",  "cbVal",  u.cbScore);
+}
+
+function animateBar(barId, valId, target) {
+  document.getElementById(barId).style.width = target + "%";
+  document.getElementById(valId).textContent = target + "%";
+}
+
+/* ─── CARDS ─── */
+function matchColor(score) {
+  if (score >= 80) return "#46d369";
+  if (score >= 60) return "#f5c518";
+  return "#aaa";
+}
+
+function renderCard(item, userId) {
+  const score = item.scores[userId];
+  const color = matchColor(score);
+  const tagsHtml = item.tags.map((t,i)=> `<span class="card-tag">${t}</span>`).join('');
+  return `
+    <div class="card" id="card-${item.id}">
+      <div class="card-thumb" style="background:${item.bg}">${item.text}</div>
+      <div class="card-hover">
+        <div class="card-actions">
+          <button class="cta play" title="Play">&#9654;</button>
+          <button class="cta" title="Add to My List">+</button>
+          <button class="cta" title="Like">&#128077;</button>
+          <button class="cta ml-auto" onclick="openModal(${item.id})" title="More Info">&#8964;</button>
+        </div>
+        <div class="card-match" style="color:${color}">${score}% Match &bull; ${item.year}</div>
+        <div class="card-name">${item.title}</div>
+        <div class="card-tags">${tagsHtml}</div>
+      </div>
+    </div>`;
+}
+
+/* ─── ROWS ─── */
+function renderRows(userId, filter="") {
+  const q = filter.toLowerCase().trim();
+  const container = document.getElementById("rowsContainer");
+
+  if (q) {
+    const results = CATALOG.filter(i =>
+      i.title.toLowerCase().includes(q) ||
+      i.tags.some(t => t.toLowerCase().includes(q)) ||
+      i.desc.toLowerCase().includes(q)
+    ).sort((a,b)=>b.scores[userId]-a.scores[userId]);
+
+    document.getElementById("searchBanner").classList.add("visible");
+    document.getElementById("searchTerm").textContent = `"${filter}"`;
+    document.getElementById("noResults").classList.toggle("visible", results.length === 0);
+
+    container.innerHTML = results.length ? `
+      <div class="row">
+        <div class="row-header"><span class="row-title">Search Results</span></div>
+        <div class="cards-wrap">
+          <button class="scroll-btn left" onclick="scrollRow('search-cards',-1)">&#10094;</button>
+          <div class="cards" id="search-cards">${results.map(i=>renderCard(i,userId)).join("")}</div>
+          <button class="scroll-btn right" onclick="scrollRow('search-cards',1)">&#10095;</button>
+        </div>
+      </div>` : "";
+    return;
+  }
+
+  document.getElementById("searchBanner").classList.remove("visible");
+  document.getElementById("noResults").classList.remove("visible");
+
+  container.innerHTML = ROW_DEFS.map(row => {
+    const items = row.filter(userId).sort((a,b)=>b.scores[userId]-a.scores[userId]);
+    if (!items.length) return "";
+    const rowId = `row-${row.id}`;
+    return `
+      <div class="row">
+        <div class="row-header">
+          <span class="row-title">${row.title}</span>
+          <span class="row-see-all">See all &rarr;</span>
+        </div>
+        <div class="cards-wrap">
+          <button class="scroll-btn left" onclick="scrollRow('${rowId}',-1)">&#10094;</button>
+          <div class="cards" id="${rowId}">${items.map(i=>renderCard(i,userId)).join("")}</div>
+          <button class="scroll-btn right" onclick="scrollRow('${rowId}',1)">&#10095;</button>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+function scrollRow(id, dir) {
+  const el = document.getElementById(id);
+  if (el) el.scrollBy({ left: dir * 560, behavior:"smooth" });
+}
+
+/* ─── USER SWITCH ─── */
+function switchUser(userId, btn) {
+  currentUser = userId;
+  document.querySelectorAll(".user-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  updateHero(userId);
+  renderRows(userId, searchQuery);
+}
+
+/* ─── SEARCH ─── */
+function handleSearch(val) {
+  searchQuery = val;
+  renderRows(currentUser, val);
+}
+
+/* ─── MODAL ─── */
+function openModal(itemId) {
+  const item = CATALOG.find(i => i.id === itemId);
+  if (!item) return;
+  const u = USERS[currentUser];
+  const score = item.scores[currentUser];
+  const color = matchColor(score);
+
+  document.getElementById("modalHero").style.background =
+    `linear-gradient(135deg, ${item.bg} 0%, #181818 100%)`;
+  document.getElementById("modalThumbText").textContent = item.text;
+  document.getElementById("modalTitle").textContent = item.title;
+  document.getElementById("modalMatch").textContent = score + "% Match";
+  document.getElementById("modalMatch").style.color = color;
+  document.getElementById("modalYear").textContent = item.year;
+  document.getElementById("modalGenres").textContent = item.tags.join(" · ");
+  document.getElementById("modalDesc").textContent = item.desc;
+
+  const cf  = item.cf[currentUser]  || u.cfScore;
+  const svd = item.svd[currentUser] || u.svdScore;
+  const cb  = item.cb[currentUser]  || u.cbScore;
+  document.getElementById("modalCfBar").style.width  = cf + "%";
+  document.getElementById("modalSvdBar").style.width = svd + "%";
+  document.getElementById("modalCbBar").style.width  = cb + "%";
+  document.getElementById("modalCfVal").textContent  = cf + "%";
+  document.getElementById("modalSvdVal").textContent = svd + "%";
+  document.getElementById("modalCbVal").textContent  = cb + "%";
+
+  document.getElementById("modalOverlay").classList.add("open");
+}
+
+function closeModal() {
+  document.getElementById("modalOverlay").classList.remove("open");
+}
+
+function closeModalOnBg(e) {
+  if (e.target === document.getElementById("modalOverlay")) closeModal();
+}
+
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
+/* ─── INIT ─── */
+updateHero(1);
+renderRows(1);
+</script>
+</body>
+</html>
